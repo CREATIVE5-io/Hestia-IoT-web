@@ -60,10 +60,11 @@ class hestiaInfo(ConfigManager):
             logger.info(f"Using serial interface: {ser_interface}")
             self.ntn_dongle = hestia(port=ser_interface, dl_callback=dl_callback, lock=threading.Lock())  # Assuming lock is needed, using threading.Lock()
 
-            validpasswd = self.ntn_dongle.set_password((0,0,0,0))
-            # Initialize the dongle
-            if not validpasswd:
-                raise ValueError("Failed to initialize dongle")
+            if not self.ntn_dongle.set_passwd:
+                validpasswd = self.ntn_dongle.set_password((0,0,0,0))
+                # Initialize the dongle
+                if not validpasswd:
+                    raise ValueError("Failed to initialize dongle")
 
             logger.info(f"Dongle connected successfully on {ser_interface}")
         except Exception as e:
@@ -138,6 +139,13 @@ class hestiaInfo(ConfigManager):
         while self.running:
             try:
                 if self.ntn_dongle:
+                    if not self.ntn_dongle.set_passwd:
+                        valid_passwd = self.ntn_dongle.set_password((0, 0, 0, 0))
+                        if not valid_passwd:
+                            logger.error(f'Failed to reset Password')
+                            self.ntn_dongle.set_passwd = False
+                        sleep(5)
+                        continue  # Skip this iteration to allow password reset
                     imsi = self.ntn_dongle.imsi()
                     if imsi:
                         with self.lock:
