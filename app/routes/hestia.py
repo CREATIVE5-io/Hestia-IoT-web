@@ -92,4 +92,46 @@ def ntn_info_data():
         'hestia_info': hestia_info,
         'hash': file_hash
     })
+
+@hestia.route('/hestia_service_status', methods=['GET'])
+def hestia_service_status():
+    """API endpoint to check if hestia info service is running"""
+    global _hestia_info_instance
+
+    try:
+        if _hestia_info_instance is not None:
+            # Check the 'running' attribute which is used by hestiaInfo class
+            is_running = getattr(_hestia_info_instance, 'running', False)
+
+            if is_running:
+                # Additional check: verify the thread is alive
+                thread_alive = (hasattr(_hestia_info_instance, 'thread') and
+                              _hestia_info_instance.thread and
+                              _hestia_info_instance.thread.is_alive())
+
+                if thread_alive:
+                    return jsonify({
+                        'running': True,
+                        'details': 'Service is actively collecting data'
+                    })
+                else:
+                    return jsonify({
+                        'running': False,
+                        'error': 'Service marked as running but thread not active'
+                    })
+            else:
+                return jsonify({
+                    'running': False,
+                    'error': 'Service is stopped'
+                })
+        else:
+            return jsonify({
+                'running': False,
+                'error': 'Service not started'
+            })
+    except Exception as e:
+        return jsonify({
+            'running': False,
+            'error': f'Error checking service status: {str(e)}'
+        })
  
