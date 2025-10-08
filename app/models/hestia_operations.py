@@ -567,7 +567,7 @@ class hestia(threading.Thread):
                         else:
                             valid_passwd = self.set_password((0, 0, 0, 0))
                             if not valid_passwd:
-                                logger.error(f'Failed to reset Password')
+                                logger.error(f'hestia_operation: Failed to reset Password')
                                 self.set_passwd = False
                         pass
                     else:
@@ -576,6 +576,9 @@ class hestia(threading.Thread):
                         pass
                 except Exception as e:
                     logger.error(f"Error in downlink_modbus: {e}")
+                    if 'Response length is invalid 0' in str(e):
+                        self.set_passwd = False
+                        logger.error(f'set_passwd: {self.set_passwd}')
                     #sleep(1)
             if self.stop_event.is_set():
                 self.stop_event.clear()
