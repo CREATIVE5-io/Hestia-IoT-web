@@ -143,11 +143,16 @@ class hestia(threading.Thread):
         Default password is (0,0,0,0)
         Return True if password is correct
         """
-        self.set_passwd = self.ntn.set_registers(0x0000, passwd)
-        if self.set_passwd:
-            self.fw_ver()
-            self.get_service_mode()
-        return self.set_passwd
+        try:
+            self.set_passwd = self.ntn.set_registers(0x0000, passwd)
+            if self.set_passwd:
+                self.fw_ver()
+                self.get_service_mode()
+            return self.set_passwd
+        except Exception as e:
+            logger.error(f'Exception Error - Code={e}')
+            self.set_passwd = False
+            return self.set_passwd
 
     def model_name(self) -> str:
         """ 
@@ -540,6 +545,10 @@ class hestia(threading.Thread):
         """
         while True:
             if not self.set_passwd:
+                if self.stop_event.is_set():
+                    self.stop_event.clear()
+                    logger.info(f'Ready to kill')
+                    break
                 sleep(1)
                 continue
             

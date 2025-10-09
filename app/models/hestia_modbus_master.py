@@ -67,11 +67,11 @@ class HestiaModbusMaster:
     def read_register(self, reg, functioncode=cst.READ_INPUT_REGISTERS):
         """
         Read a single register from the device.
-        
+
         Args:
             reg (int): Register address
             functioncode (int): Modbus function code
-            
+
         Returns:
             int or None: Register value or None if error
         """
@@ -80,18 +80,22 @@ class HestiaModbusMaster:
                 value = self.master.execute(self.slave_addr, functioncode, reg, 1)
                 return value[0]
             except Exception as e:
-                logger.info(e)
+                error_msg = str(e)
+                logger.info(f"read_register error: {error_msg}")
+                if 'Device not configured' in error_msg:
+                    logger.error('Modbus device connection lost')
+                    raise Exception(f"Device connection error: {error_msg}")
                 return None
 
     def read_registers(self, reg, num, functioncode=cst.READ_INPUT_REGISTERS):
         """
         Read multiple registers from the device.
-        
+
         Args:
             reg (int): Starting register address
             num (int): Number of registers to read
             functioncode (int): Modbus function code
-            
+
         Returns:
             list or None: List of register values or None if error
         """
@@ -108,11 +112,11 @@ class HestiaModbusMaster:
     def set_register(self, reg, val):
         """
         Write a single register
-        
+
         Args:
             reg (int): Register address to write
             val (int): Value to write
-            
+
         Returns:
             bool: True if successful, False otherwise
         """
@@ -130,11 +134,11 @@ class HestiaModbusMaster:
     def set_registers(self, reg, val):
         """
         Write multiple registers to the device.
-        
+
         Args:
             reg (int): Starting register address
             val (list): List of values to write
-            
+
         Returns:
             bool: True if successful, False otherwise
         """
@@ -146,7 +150,11 @@ class HestiaModbusMaster:
                 else:
                     return False
             except Exception as e:
-                logger.info(e)
+                error_msg = str(e)
+                logger.info(f"read_register error: {error_msg}")
+                if 'Device not configured' in str(e):
+                    logger.error('Modbus device connection lost')
+                    raise Exception(f"Device connection error: {error_msg}")
                 return False
 
     @staticmethod

@@ -135,7 +135,43 @@ class hestiaInfo(ConfigManager):
         with open(self.hestia_info_file, 'w') as f:
             config.write(f)
 
+    def reconnect_device(self):
+        """Attempt to reconnect to the NTN dongle"""
+        try:
+            logger.info("Attempting to reconnect to NTN dongle...")
+            config = self.hestia_manager.read_hestia_info()
+            ser_interface = config.get('serial_interface', '/dev/ttyUSB0')
+
+            # Clean up old connection
+            if self.ntn_dongle:
+                try:
+                    self.ntn_dongle.stop()
+                except:
+                    pass
+                self.ntn_dongle = None
+
+            # Create new connection
+            self.ntn_dongle = hestia(port=ser_interface, dl_callback=dl_callback, lock=threading.Lock())
+
+            # Initialize with password
+            if not self.ntn_dongle.set_passwd:
+                validpasswd = self.ntn_dongle.set_password((0, 0, 0, 0))
+                if not validpasswd:
+                    logger.error("Failed to initialize dongle after reconnection")
+                    self.ntn_dongle = None
+                    return False
+
+            logger.info(f"Successfully reconnected to dongle on {ser_interface}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to reconnect to dongle: {str(e)}")
+            self.ntn_dongle = None
+            return False
+
     def update_info(self):
+        consecutive_failures = 0
+        max_failures = 3
+
         while self.running:
             try:
                 if self.ntn_dongle:
@@ -143,11 +179,37 @@ class hestiaInfo(ConfigManager):
                         valid_passwd = self.ntn_dongle.set_password((0, 0, 0, 0))
                         if not valid_passwd:
                             logger.error(f'Failed to reset Password')
-                            self.ntn_dongle.set_passwd = False
+                            consecutive_failures += 1
+                            if consecutive_failures >= max_failures:
+                                logger.warning(f"Too many password failures, attempting reconnection...")
+                                if self.reconnect_device():
+                                    consecutive_failures = 0
+                                    continue
+                                else:
+                                    sleep(10)
+                                    continue
+                        else:
+                            consecutive_failures = 0
                         sleep(5)
                         continue  # Skip this iteration to allow password reset
+                    # Check device connectivity first
                     imsi = self.ntn_dongle.imsi()
-                    if imsi:
+                    if imsi is None:
+                        logger.warning("Failed to read IMSI - device may be disconnected")
+                        consecutive_failures += 1
+                        if consecutive_failures >= max_failures:
+                            logger.warning(f"Too many communication failures, attempting reconnection...")
+                            if self.reconnect_device():
+                                consecutive_failures = 0
+                                continue
+                            else:
+                                sleep(10)
+                                continue
+                        else:
+                            sleep(5)
+                            continue
+                    else:
+                        consecutive_failures = 0  # Reset on successful communication
                         with self.lock:
                             self.hestia_info['imsi'] = imsi
                         logger.info(f'IMSI: {imsi}')
@@ -188,7 +250,38 @@ class hestiaInfo(ConfigManager):
                     self.write_to_ini()
                     sleep(5)
                 else:
-                    sleep(10)  # Retry after some time if dongle is not connected
+                    # No dongle connected, try to reconnect
+                    logger.info("No dongle connected, attempting to connect...")
+                    if self.reconnect_device():
+                        continue
+                    else:
+                        sleep(10)  # Wait before retrying connection
             except Exception as e:
-                logger.error(f"Error during info retrieval: {e}")
-                sleep(10)  # Wait before retrying
+                error_msg = str(e)
+                logger.error(f"Error during info retrieval: {error_msg}")
+
+                # Check for specific Modbus errors that indicate device disconnection
+                if ('Device not configured' in error_msg or
+                    'Connection refused' in error_msg or
+                    'No such file or directory' in error_msg or
+                    'Permission denied' in error_msg or
+                    'device reports readiness to read but returned no data' in error_msg):
+
+                    logger.warning(f"Device connection error detected: {error_msg}")
+                    consecutive_failures += 1
+
+                    if consecutive_failures >= max_failures:
+                        logger.warning(f"Multiple connection failures, attempting reconnection...")
+                        if self.reconnect_device():
+                            consecutive_failures = 0
+                            continue
+                        else:
+                            sleep(15)  # Longer wait after failed reconnection
+                            continue
+                    else:
+                        sleep(5)  # Short wait before retry
+                        continue
+                else:
+                    # Other errors - just log and wait
+                    consecutive_failures += 1
+                    sleep(10)  # Wait before retrying
