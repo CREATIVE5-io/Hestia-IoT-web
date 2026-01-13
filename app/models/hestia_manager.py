@@ -352,8 +352,6 @@ class HestiaInfoManager(ConfigManager):
             longitude = hestia_info.get('longitude', '')
             rsrp = hestia_info.get('rsrp', '')
             sinr = hestia_info.get('sinr', '')
-            rsrp = '-126'
-            sinr = '-1'
 
             # Check if all required data is available
             if not all([latitude, longitude, rsrp, sinr]):

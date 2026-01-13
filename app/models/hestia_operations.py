@@ -390,7 +390,39 @@ class hestia(threading.Thread):
         srv_mode = self.ntn.read_register(NTN_SRV_MODE)
         if srv_mode != None:
             self.srv_mode = srv_mode
+            self._update_srv_mode_in_config(srv_mode)
         return srv_mode
+
+    def _update_srv_mode_in_config(self, srv_mode):
+        """
+        Update srv_mode in hestia_info.ini configuration file
+
+        Args:
+            srv_mode (int): Service mode to save
+        """
+        try:
+            import configparser
+            import os
+            from app.models.config_manager import ConfigManager
+
+            config_manager = ConfigManager()
+            hestia_info_file = os.path.join(config_manager.run_dir, 'hestia_info.ini')
+
+            config = configparser.ConfigParser()
+            if os.path.exists(hestia_info_file):
+                config.read(hestia_info_file)
+
+            if 'ntn-info' not in config:
+                config['ntn-info'] = {}
+
+            config['ntn-info']['srv_mode'] = str(srv_mode)
+
+            with open(hestia_info_file, 'w') as f:
+                config.write(f)
+
+            logger.info(f"Updated srv_mode to {srv_mode} in hestia_info.ini")
+        except Exception as e:
+            logger.error(f"Failed to update srv_mode in config: {e}")
 
     def get_active_mode(self):
         """ 
