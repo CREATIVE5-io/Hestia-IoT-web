@@ -80,8 +80,10 @@ class HestiaInfoManager(ConfigManager):
 
         # Ensure serial configuration section exists
         if 'serial-config' not in config:
+            from app.models.hestia_operations import auto_detect_serial_port
+            detected_port = auto_detect_serial_port()
             config['serial-config'] = {
-                'serial_interface': '/dev/ttyUSB0'
+                'serial_interface': detected_port
             }
             self._save_config(config)
 

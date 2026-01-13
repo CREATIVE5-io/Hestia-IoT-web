@@ -88,9 +88,13 @@
             <div class="form-group">
                 <label for="serial_interface">Serial Interface:</label>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <input type="text" id="serial_interface" name="serial_interface" value="{{ hestia_info.serial_interface|default('/dev/ttyUSB0') }}" required style="flex: 1;">
+                    <select id="serial_interface" name="serial_interface" required style="flex: 1; padding: 5px;">
+                        <option value="{{ hestia_info.serial_interface|default('/dev/ttyUSB0') }}" selected>{{ hestia_info.serial_interface|default('/dev/ttyUSB0') }} (Current)</option>
+                    </select>
+                    <button type="button" onclick="refreshSerialPorts()" style="padding: 5px 10px; background: #007AFF; color: white; border: none; border-radius: 4px;">Refresh</button>
                     <button type="submit">Save Serial Interface</button>
                 </div>
+                <div id="serial-status" style="margin-top: 5px; font-size: 12px; color: #666;">Loading available ports...</div>
             </div>
         </form>
 
@@ -561,7 +565,87 @@
         window.addEventListener('load', function() {
             updateNTNStatusIndicators();
             startServiceStatusPolling(); // Start polling for service status
+            loadSerialPorts(); // Load available serial ports
         });
+
+        // Function to load available serial ports
+        function loadSerialPorts() {
+            fetch('/get_serial_ports')
+                .then(response => response.json())
+                .then(data => {
+                    updateSerialPortsDropdown(data);
+                })
+                .catch(error => {
+                    console.error('Error loading serial ports:', error);
+                    document.getElementById('serial-status').textContent = 'Error loading ports';
+                });
+        }
+
+        // Function to refresh serial ports
+        function refreshSerialPorts() {
+            document.getElementById('serial-status').textContent = 'Refreshing ports...';
+            loadSerialPorts();
+        }
+
+        // Function to update serial ports dropdown
+        function updateSerialPortsDropdown(data) {
+            const select = document.getElementById('serial_interface');
+            const status = document.getElementById('serial-status');
+            const currentValue = select.value;
+            
+            // Clear existing options except current
+            select.innerHTML = '';
+            
+            // Add auto-detected option first
+            if (data.auto_detected) {
+                const autoOption = document.createElement('option');
+                autoOption.value = data.auto_detected;
+                autoOption.textContent = data.auto_detected + ' (Auto-detected)';
+                if (currentValue === data.auto_detected) {
+                    autoOption.selected = true;
+                }
+                select.appendChild(autoOption);
+            }
+            
+            // Add all available ports
+            if (data.ports && data.ports.length > 0) {
+                data.ports.forEach(function(port) {
+                    // Skip if already added as auto-detected
+                    if (port.device === data.auto_detected) {
+                        return;
+                    }
+                    
+                    const option = document.createElement('option');
+                    option.value = port.device;
+                    option.textContent = port.device + ' - ' + port.description;
+                    if (currentValue === port.device) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+                
+                status.textContent = 'Found ' + data.ports.length + ' serial port(s)';
+            } else {
+                status.textContent = 'No serial ports found';
+            }
+            
+            // If current value is not in the list, add it
+            let found = false;
+            for (let i = 0; i < select.options.length; i++) {
+                if (select.options[i].value === currentValue) {
+                    found = true;
+                    break;
+                }
+            }
+            
+            if (!found && currentValue) {
+                const currentOption = document.createElement('option');
+                currentOption.value = currentValue;
+                currentOption.textContent = currentValue + ' (Current)';
+                currentOption.selected = true;
+                select.insertBefore(currentOption, select.firstChild);
+            }
+        }
     </script>
         </div>
     </div>

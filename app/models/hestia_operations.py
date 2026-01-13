@@ -8,9 +8,11 @@ import modbus_tk.modbus_rtu as modbus_rtu
 import os
 import re
 import serial
+import serial.tools.list_ports
 import threading
 import struct
 import zlib
+import platform
 from packaging import version
 from app.models.hestia_modbus_master import HestiaModbusMaster as hestia_modbus
 from time import sleep
@@ -93,6 +95,60 @@ def ver_compare(version1, version2):
     elif v1 < v2:
         #print(f"{version1} is less than {version2}")
         return False
+
+def auto_detect_serial_port():
+    """
+    Auto-detect serial port for NTN dongle across platforms
+    
+    Returns:
+        str: Serial port path or None if not found
+    """
+    try:
+        ports = serial.tools.list_ports.comports()
+        system = platform.system().lower()
+        logger.info(f"Detecting serial ports on {system}")
+        
+        for port in ports:
+            port_name = port.device
+            description = port.description or ''
+            hwid = port.hwid or ''
+            
+            logger.info(f"Found port: {port_name} - {description} - {hwid}")
+            
+            # Platform-specific filtering with better detection
+            if system == 'linux':
+                if ('ttyUSB' in port_name or 'ttyACM' in port_name or 'ttyAMA' in port_name) and 'USB' in description:
+                    logger.info(f"Selected serial port on Linux: {port_name}")
+                    return port_name
+            elif system == 'darwin':  # macOS
+                if ('cu.usbserial' in port_name) and 'USB' in description:
+                    logger.info(f"Selected serial port on macOS: {port_name}")
+                    return port_name
+            elif system == 'windows':
+                if port_name.startswith('COM') and ('USB' in description or 'Serial' in description):
+                    logger.info(f"Selected serial port on Windows: {port_name}")
+                    return port_name
+        
+        # If no USB serial found, try any available port
+        if ports:
+            first_port = ports[0].device
+            logger.warning(f"No USB serial ports found, using first available: {first_port}")
+            return first_port
+        
+        # Fallback defaults
+        defaults = {
+            'linux': '/dev/ttyUSB0',
+            'darwin': '/dev/cu.usbserial-0001',
+            'windows': 'COM3'
+        }
+        
+        default_port = defaults.get(system, '/dev/ttyUSB0')
+        logger.warning(f"No serial ports detected, using default: {default_port}")
+        return default_port
+        
+    except Exception as e:
+        logger.error(f"Error detecting serial port: {e}")
+        return '/dev/ttyUSB0'
 
 class hestia(threading.Thread):
     def __init__(self, port, dl_callback, lock = None, slave_addr = 1, baudrate = 115200, bytesize = 8, parity = 'N', stopbits = 1, xonxoff = 0, verbose = False, reset_callback = None):

@@ -4,8 +4,9 @@ Routes for managing NTN dongle communication and NTN information pages.
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 
 from app.models.hestia_manager import HestiaInfoManager
-#from app.models.hestia_operations import hestia
+from app.models.hestia_operations import auto_detect_serial_port
 from app.utils.hestia_info import hestiaInfo
+import serial.tools.list_ports
 
 hestia = Blueprint('hestia', __name__)
 _hestia_info_instance = None
@@ -133,5 +134,35 @@ def hestia_service_status():
         return jsonify({
             'running': False,
             'error': f'Error checking service status: {str(e)}'
+        })
+
+@hestia.route('/get_serial_ports', methods=['GET'])
+def get_serial_ports():
+    """API endpoint to get available serial ports"""
+    try:
+        ports = serial.tools.list_ports.comports()
+        
+        port_list = []
+        
+        for port in ports:
+            port_info = {
+                'device': port.device,
+                'description': port.description or 'Unknown',
+                'hwid': port.hwid or 'Unknown'
+            } 
+            port_list.append(port_info)
+        
+        # Add auto-detected port as first option
+        auto_port = auto_detect_serial_port()
+        
+        return jsonify({
+            'ports': port_list,
+            'auto_detected': auto_port
+        })
+    except Exception as e:
+        return jsonify({
+            'ports': [],
+            'auto_detected': '/dev/ttyUSB0',
+            'error': str(e)
         })
  
