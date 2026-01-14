@@ -55,7 +55,8 @@ class HestiaInfoManager(ConfigManager):
                 'longitude': '',
                 'latitude': '',
                 'ntn-status': '',
-                'last-update': ''
+                'last-update': '',
+                'srv_mode': ''  # Default to UDP mode
             }
             self._save_config(config)
 
@@ -84,6 +85,16 @@ class HestiaInfoManager(ConfigManager):
             detected_port = auto_detect_serial_port()
             config['serial-config'] = {
                 'serial_interface': detected_port
+            }
+            self._save_config(config)
+
+        # Ensure APN configuration section exists
+        if 'apn-config' not in config:
+            config['apn-config'] = {
+                'apn': 'internet',
+                'preset': 'custom',
+                'remote_ip': '192.168.1.100',
+                'remote_port': '8080'
             }
             self._save_config(config)
 
@@ -137,6 +148,10 @@ class HestiaInfoManager(ConfigManager):
             'srv_mode': config['ntn-info'].get('srv_mode', '2'),
             'last-update': config['ntn-info'].get('last-update', ''),
             'serial_interface': config['serial-config'].get('serial_interface', '/dev/ttyUSB0'),
+            'apn': config['apn-config'].get('apn', 'internet'),
+            'apn_preset': config['apn-config'].get('preset', 'custom'),
+            'remote_ip': config['apn-config'].get('remote_ip', '192.168.1.100'),
+            'remote_port': config['apn-config'].get('remote_port', '8080'),
             'downlink_messages': downlink_messages[:3],  # Keep only first 3 messages (newest)
             'uplink_messages': uplink_messages[:3],  # Keep only first 3 messages (newest)
             'lora-info': {
@@ -180,6 +195,26 @@ class HestiaInfoManager(ConfigManager):
         # Save the updated configuration
         self._save_config(config)
         logger.info(f"Serial interface updated to: {serial_interface}")
+
+    def update_apn_config(self, apn, remote_ip, remote_port, preset='custom'):
+        """Update APN configuration and preset"""
+        config = configparser.ConfigParser()
+        if os.path.exists(self.hestia_info_file):
+            config.read(self.hestia_info_file)
+
+        # Ensure apn-config section exists
+        if 'apn-config' not in config:
+            config['apn-config'] = {}
+
+        # Update APN configuration
+        config['apn-config']['apn'] = apn
+        config['apn-config']['remote_ip'] = remote_ip
+        config['apn-config']['remote_port'] = remote_port
+        config['apn-config']['preset'] = preset
+
+        # Save the updated configuration
+        self._save_config(config)
+        logger.info(f"APN configuration updated: preset={preset} APN={apn}, IP={remote_ip}, Port={remote_port}")
 
     def add_downlink_message(self, data, length):
         """Add a downlink message from dl_callback"""

@@ -63,7 +63,199 @@
             min-width: 180px;
             font-weight: bold;
         }
+
+        /* Disable input styling */
+        input:disabled {
+            background-color: #d3d3d3 !important;
+            opacity: 0.6 !important;
+            color: #666666 !important;
+            cursor: not-allowed !important;
+        }
     </style>
+    <script>
+        // =====================================================
+        // APN Configuration Functions - MUST BE AT TOP
+        // =====================================================
+        
+        function handleApnPresetChange() {
+            const preset = document.getElementById('apn_preset').value;
+            const apnInput = document.getElementById('apn');
+            const remoteIpInput = document.getElementById('remote_ip');
+            const remotePortInput = document.getElementById('remote_port');
+            const apnSubmitBtn = document.getElementById('apn-submit-btn');
+            
+            // Save preset immediately via API
+            fetch('/update_apn_preset', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ apn_preset: preset })
+            })
+            .catch(error => {
+                console.error('Error saving APN preset:', error);
+            });
+            
+            if (preset === 'default') {
+                // Grey out and disable fields for Default APN Settings
+                apnInput.disabled = true;
+                remoteIpInput.disabled = true;
+                remotePortInput.disabled = true;
+                apnSubmitBtn.disabled = true;
+                
+                // Apply greyed-out styling
+                apnInput.style.backgroundColor = '#d3d3d3';
+                apnInput.style.opacity = '0.6';
+                apnInput.style.color = '#666666';
+                apnInput.style.cursor = 'not-allowed';
+                
+                remoteIpInput.style.backgroundColor = '#d3d3d3';
+                remoteIpInput.style.opacity = '0.6';
+                remoteIpInput.style.color = '#666666';
+                remoteIpInput.style.cursor = 'not-allowed';
+                
+                remotePortInput.style.backgroundColor = '#d3d3d3';
+                remotePortInput.style.opacity = '0.6';
+                remotePortInput.style.color = '#666666';
+                remotePortInput.style.cursor = 'not-allowed';
+                
+                apnSubmitBtn.style.backgroundColor = '#6c757d';
+                apnSubmitBtn.style.cursor = 'not-allowed';
+            } else {
+                // Enable fields for Custom Settings
+                apnInput.disabled = false;
+                remoteIpInput.disabled = false;
+                remotePortInput.disabled = false;
+                apnSubmitBtn.disabled = false;
+                
+                // Reset to normal styling
+                apnInput.style.backgroundColor = '';
+                apnInput.style.opacity = '1';
+                apnInput.style.color = '';
+                apnInput.style.cursor = 'auto';
+                
+                remoteIpInput.style.backgroundColor = '';
+                remoteIpInput.style.opacity = '1';
+                remoteIpInput.style.color = '';
+                remoteIpInput.style.cursor = 'auto';
+                
+                remotePortInput.style.backgroundColor = '';
+                remotePortInput.style.opacity = '1';
+                remotePortInput.style.color = '';
+                remotePortInput.style.cursor = 'auto';
+                
+                apnSubmitBtn.style.backgroundColor = '#28a745';
+                apnSubmitBtn.style.cursor = 'pointer';
+            }
+        }
+
+        function updateApnConfigurationState() {
+            const apnContainer = document.getElementById('apn-config-container');
+            const apnForm = document.getElementById('apn-form');
+            const apnPreset = document.getElementById('apn_preset');
+            const apnInput = document.getElementById('apn');
+            const remoteIpInput = document.getElementById('remote_ip');
+            const remotePortInput = document.getElementById('remote_port');
+            const apnSubmitBtn = document.getElementById('apn-submit-btn');
+            
+            const ntnStatusIndicators = document.getElementById('ntn-status-indicators');
+            const srvMode = ntnStatusIndicators ? ntnStatusIndicators.getAttribute('data-srv-mode') : '2';
+            
+            if (srvMode === '1') {
+                // NIDD mode - grey out entire APN Configuration including Preset
+                apnContainer.style.opacity = '0.5';
+                apnContainer.style.pointerEvents = 'none';
+                
+                // Disable all controls
+                apnPreset.disabled = true;
+                apnInput.disabled = true;
+                remoteIpInput.disabled = true;
+                remotePortInput.disabled = true;
+                apnSubmitBtn.disabled = true;
+                
+                // Apply greyed-out styling to preset dropdown
+                apnPreset.style.backgroundColor = '#d3d3d3';
+                apnPreset.style.opacity = '0.6';
+                apnPreset.style.color = '#666666';
+                apnPreset.style.cursor = 'not-allowed';
+                
+                // Apply greyed-out styling to input fields
+                apnInput.style.backgroundColor = '#d3d3d3';
+                apnInput.style.opacity = '0.6';
+                apnInput.style.color = '#666666';
+                apnInput.style.cursor = 'not-allowed';
+                
+                remoteIpInput.style.backgroundColor = '#d3d3d3';
+                remoteIpInput.style.opacity = '0.6';
+                remoteIpInput.style.color = '#666666';
+                remoteIpInput.style.cursor = 'not-allowed';
+                
+                remotePortInput.style.backgroundColor = '#d3d3d3';
+                remotePortInput.style.opacity = '0.6';
+                remotePortInput.style.color = '#666666';
+                remotePortInput.style.cursor = 'not-allowed';
+                
+                apnSubmitBtn.style.backgroundColor = '#6c757d';
+                apnSubmitBtn.style.cursor = 'not-allowed';
+                
+                // Add a note indicating NIDD mode
+                const existingNote = apnContainer.querySelector('.nidd-note');
+                if (!existingNote) {
+                    const note = document.createElement('div');
+                    note.className = 'nidd-note';
+                    note.style.marginTop = '10px';
+                    note.style.padding = '8px';
+                    note.style.backgroundColor = '#f8d7da';
+                    note.style.borderRadius = '3px';
+                    note.style.color = '#721c24';
+                    note.style.fontSize = '12px';
+                    note.textContent = 'APN Configuration is disabled in NIDD mode (srv_mode=1)';
+                    apnContainer.appendChild(note);
+                }
+            } else {
+                // UDP mode - enable APN Configuration
+                apnContainer.style.opacity = '1';
+                apnContainer.style.pointerEvents = 'auto';
+                
+                // Enable Preset dropdown
+                apnPreset.disabled = false;
+                apnPreset.style.backgroundColor = '';
+                apnPreset.style.opacity = '1';
+                apnPreset.style.color = '';
+                apnPreset.style.cursor = 'auto';
+                
+                // Reset input field styling
+                apnInput.style.backgroundColor = '';
+                apnInput.style.opacity = '1';
+                apnInput.style.color = '';
+                apnInput.style.cursor = 'auto';
+                
+                remoteIpInput.style.backgroundColor = '';
+                remoteIpInput.style.opacity = '1';
+                remoteIpInput.style.color = '';
+                remoteIpInput.style.cursor = 'auto';
+                
+                remotePortInput.style.backgroundColor = '';
+                remotePortInput.style.opacity = '1';
+                remotePortInput.style.color = '';
+                remotePortInput.style.cursor = 'auto';
+                
+                // Reset button styling
+                apnSubmitBtn.disabled = false;
+                apnSubmitBtn.style.backgroundColor = '#28a745';
+                apnSubmitBtn.style.cursor = 'pointer';
+                
+                // Remove NIDD mode note if it exists
+                const existingNote = apnContainer.querySelector('.nidd-note');
+                if (existingNote) {
+                    existingNote.remove();
+                }
+                
+                // Re-apply the preset-based styling
+                handleApnPresetChange();
+            }
+        }
+    </script>
 </head>
 <body>
     {% include 'sidebar.html' %}
@@ -99,18 +291,49 @@
         </form>
 
         <!-- Service Status Section -->
-        <div class='info-container'>
-            <h2>Service Status</h2>
-            <div id="service-status" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <div id="status-indicator" style="width: 12px; height: 12px; border-radius: 50%; background-color: #ccc;"></div>
-                    <span id="status-text" style="font-weight: 500;">Checking...</span>
-                    <span id="status-details" style="color: #666; font-size: 14px;"></span>
+        <div style="display: flex; gap: 20px; margin-bottom: 0px;">
+            <!-- Service Status -->
+            <div class='info-container' style="flex: 1;">
+                <h2>Service Status</h2>
+                <div id="service-status" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div id="status-indicator" style="width: 12px; height: 12px; border-radius: 50%; background-color: #ccc;"></div>
+                        <span id="status-text" style="font-weight: 500;">Checking...</span>
+                        <span id="status-details" style="color: #666; font-size: 14px;"></span>
+                    </div>
+                    <form method="POST" action="" style="margin: 0;" id="service-control-form">
+                        <button type="submit" name="action" value="start_hestia_info" class="btn btn-primary" id="service-toggle-btn">
+                            Start Hestia Info
+                        </button>
+                    </form>
                 </div>
-                <form method="POST" action="" style="margin: 0;" id="service-control-form">
-                    <button type="submit" name="action" value="start_hestia_info" class="btn btn-primary" id="service-toggle-btn">
-                        Start Hestia Info
-                    </button>
+            </div>
+
+            <!-- APN Configuration -->
+            <div class='info-container' style="flex: 1;" id="apn-config-container">
+                <h2>APN Configuration</h2>
+                <form method="POST" id="apn-form">
+                    <input type="hidden" name="action" value="update_apn">
+                    <div style="margin-bottom: 10px;">
+                        <label for="apn_preset" style="display: block; font-weight: bold; margin-bottom: 3px;">Preset:</label>
+                        <select id="apn_preset" name="apn_preset" style="width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 3px;" onchange="handleApnPresetChange()">
+                            <option value="custom" {% if hestia_info.apn_preset == 'custom' %}selected{% endif %}>Custom Settings</option>
+                            <option value="default" {% if hestia_info.apn_preset == 'default' %}selected{% endif %}>Default APN Settings</option>
+                        </select>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label for="apn" style="display: block; font-weight: bold; margin-bottom: 3px;">APN:</label>
+                        <input type="text" id="apn" name="apn" value="{{ hestia_info.apn|default('internet') }}" required style="width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label for="remote_ip" style="display: block; font-weight: bold; margin-bottom: 3px;">Remote IP:</label>
+                        <input type="text" id="remote_ip" name="remote_ip" value="{{ hestia_info.remote_ip|default('192.168.1.100') }}" required style="width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label for="remote_port" style="display: block; font-weight: bold; margin-bottom: 3px;">Remote Port:</label>
+                        <input type="text" id="remote_port" name="remote_port" value="{{ hestia_info.remote_port|default('8080') }}" required style="width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 3px;">
+                    </div>
+                    <button type="submit" id="apn-submit-btn" style="background-color: #28a745; color: white; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Apply APN Config</button>
                 </form>
             </div>
         </div>
@@ -180,6 +403,8 @@
 
     <!-- LED Indicators JavaScript -->
     <script>
+        // =====================================================
+
         // Function to create LED indicator HTML with inline styles
         function createLEDIndicator(label, value) {
             var ledColor = value ? '#00ff00' : '#ff0000';
@@ -342,6 +567,17 @@
                             rawStatusElement.textContent = info['ntn-status'];
                             updateNTNStatusIndicators();
                         }
+                        
+                        // Update srv_mode data attribute if changed
+                        const ntnStatusIndicators = document.getElementById('ntn-status-indicators');
+                        if (ntnStatusIndicators && info.srv_mode) {
+                            const currentSrvMode = ntnStatusIndicators.getAttribute('data-srv-mode');
+                            if (currentSrvMode !== String(info.srv_mode)) {
+                                ntnStatusIndicators.setAttribute('data-srv-mode', info.srv_mode);
+                                // Update APN configuration state based on new srv_mode
+                                setTimeout(updateApnConfigurationState, 100);
+                            }
+                        }
 
                         // Update all info fields
                         updateInfoFields(info);
@@ -366,6 +602,8 @@
         document.addEventListener('DOMContentLoaded', function() {
             setTimeout(updateNTNStatusIndicators, 100);
             setTimeout(initializeDownlinkMessages, 200);
+            setTimeout(updateApnConfigurationState, 300);
+            setTimeout(handleApnPresetChange, 350);
 
             // Start auto-update every 5 seconds
             setInterval(checkForUpdates, 5000);
@@ -561,14 +799,7 @@
             setInterval(checkServiceStatus, 3000); // Check every 3 seconds
         }
 
-        // Also update when window loads
-        window.addEventListener('load', function() {
-            updateNTNStatusIndicators();
-            startServiceStatusPolling(); // Start polling for service status
-            loadSerialPorts(); // Load available serial ports
-        });
-
-        // Function to load available serial ports
+        // Function to load serial ports
         function loadSerialPorts() {
             fetch('/get_serial_ports')
                 .then(response => response.json())
@@ -580,6 +811,14 @@
                     document.getElementById('serial-status').textContent = 'Error loading ports';
                 });
         }
+
+        // Also update when window loads
+        window.addEventListener('load', function() {
+            updateNTNStatusIndicators();
+            startServiceStatusPolling(); // Start polling for service status
+            loadSerialPorts(); // Load available serial ports
+            updateApnConfigurationState(); // Update APN configuration state based on srv_mode
+        });
 
         // Function to refresh serial ports
         function refreshSerialPorts() {

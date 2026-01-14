@@ -123,6 +123,7 @@ class hestiaInfo(ConfigManager):
         config['ntn-info']['longitude'] = str(gps.get('longitude', ''))
         config['ntn-info']['latitude'] = str(gps.get('latitude', ''))
         config['ntn-info']['ntn-status'] = str(self.hestia_info.get('module_status', ''))
+        config['ntn-info']['srv_mode'] = str(self.hestia_info.get('srv_mode', '2'))
         config['ntn-info']['last-update'] = str(self.hestia_info.get('last-update', ''))
         
         config['lora-info']['devaddr'] = self.hestia_info.get('lora-info', {}).get('devAddr', '')
@@ -192,6 +193,12 @@ class hestiaInfo(ConfigManager):
                             consecutive_failures = 0
                         sleep(5)
                         continue  # Skip this iteration to allow password reset
+                    
+                    srv_mode = self.ntn_dongle.get_service_mode()
+                    logger.info(f'Service Mode: {srv_mode}')
+                    if srv_mode != None:
+                        self.hestia_info['srv_mode'] = srv_mode
+                    
                     # Check device connectivity first
                     imsi = self.ntn_dongle.imsi()
                     if imsi is None:

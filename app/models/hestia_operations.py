@@ -480,6 +480,70 @@ class hestia(threading.Thread):
         except Exception as e:
             logger.error(f"Failed to update srv_mode in config: {e}")
 
+    def apply_ntn_config(self, remote_port, apn, remote_ip, local_port='55001'):
+        """
+        Apply NTN configuration to the dongle
+        
+        Args:
+            remote_port (str): Remote port
+            apn (str): APN name
+            remote_ip (str): Remote IP address
+            local_port (str): Local port (default: '55001')
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            # Convert strings to ASCII lists for Modbus
+            remote_port_payload = self._string_to_ascii_list(remote_port)
+            apn_payload = self._string_to_ascii_list(apn)
+            ip_payload = self._string_to_ascii_list(remote_ip)
+            local_port_payload = self._string_to_ascii_list(local_port)
+            
+            # Set remote port (register 0xC3B8)
+            ret1 = self.ntn.set_registers(0xC3B8, remote_port_payload)
+            logger.info(f'Remote port set to {remote_port}: {ret1}')
+            
+            # Set APN (register 0xC3BB)
+            ret2 = self.ntn.set_registers(0xC3BB, apn_payload)
+            logger.info(f'APN set to {apn}: {ret2}')
+            
+            # Set remote IP (register 0xC3CA)
+            ret3 = self.ntn.set_registers(0xC3CA, ip_payload)
+            logger.info(f'Remote IP set to {remote_ip}: {ret3}')
+            
+            # Set local port (register 0xC3D5)
+            ret4 = self.ntn.set_registers(0xC3D5, local_port_payload)
+            logger.info(f'Local port set to {local_port}: {ret4}')
+            
+            return ret1 and ret2 and ret3 and ret4
+            
+        except Exception as e:
+            logger.error(f'Failed to apply NTN config: {e}')
+            return False
+    
+    def _string_to_ascii_list(self, input_str):
+        """
+        Convert a string to a list of 16-bit ASCII values for Modbus
+        
+        Args:
+            input_str (str): Input string
+            
+        Returns:
+            list: List of 16-bit ASCII values
+        """
+        # Pad with NUL byte if odd length
+        if len(input_str) % 2:
+            input_str += '\x00'
+        
+        # Convert pairs of characters to 16-bit integers (big-endian)
+        result = []
+        for i in range(0, len(input_str), 2):
+            pair = input_str[i:i+2]
+            ascii_val = (ord(pair[0]) << 8) | ord(pair[1])
+            result.append(ascii_val)
+        return result
+
     def get_active_mode(self):
         """ 
         Get NTN active mode (0, 1, 2, 3) 

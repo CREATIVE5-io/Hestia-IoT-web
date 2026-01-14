@@ -30,6 +30,69 @@ def hestia_info_page():
             except Exception as e:
                 flash(f'Serial interface update failed: {str(e)}')
             return redirect(url_for('hestia.hestia_info_page'))
+        elif request.form.get('action') == 'update_apn':
+            try:
+                apn = request.form.get('apn')
+                remote_ip = request.form.get('remote_ip')
+                remote_port = request.form.get('remote_port')
+                apn_preset = request.form.get('apn_preset', 'custom')
+                hestia_manager = HestiaInfoManager()
+                
+                # Step 1: Always update the ini file first
+                hestia_manager.update_apn_config(apn, remote_ip, remote_port, apn_preset)
+                
+                # Step 2: Stop service if running
+                service_was_running = False
+                if _hestia_info_instance and _hestia_info_instance.running:
+                    service_was_running = True
+                    _hestia_info_instance.stop()
+                    _hestia_info_instance = None
+                    flash("Service stopped for APN configuration")
+                
+                # Step 3 & 4: Apply configuration to NTN dongle
+                config_applied = False
+                try:
+                    # Create temporary connection to apply config
+                    config = hestia_manager.read_hestia_info()
+                    ser_interface = config.get('serial_interface', '/dev/ttyUSB0')
+                    
+                    from app.models.hestia_operations import hestia
+                    from app.utils.hestia_info import dl_callback
+                    import threading
+                    
+                    temp_dongle = hestia(port=ser_interface, dl_callback=dl_callback, lock=threading.Lock())
+                    
+                    # Set password
+                    if not temp_dongle.set_passwd:
+                        validpasswd = temp_dongle.set_password((0, 0, 0, 0))
+                        if not validpasswd:
+                            raise ValueError("Failed to set password to NTN dongle")
+                        else:
+                            if temp_dongle.get_service_mode() != 2:
+                                raise ValueError("Dongle not in UDP Service Mode, cannot apply config")
+                    
+                    # Apply NTN configuration
+                    config_applied = temp_dongle.apply_ntn_config(remote_port, apn, remote_ip)
+                    
+                    # Clean up temporary connection
+                    temp_dongle.stop()
+                    
+                except Exception as dongle_error:
+                    flash(f'Failed to apply config to dongle: {str(dongle_error)}')
+                    return redirect(url_for('hestia.hestia_info_page'))
+                
+                # Step 5: Show message to user
+                if config_applied:
+                    if service_was_running:
+                        flash('APN configuration applied successfully. Service was stopped. Please unplug the NTN dongle and plug it back in, then restart the service.')
+                    else:
+                        flash('APN configuration applied successfully. Please unplug the NTN dongle and plug it back in to apply new settings.')
+                else:
+                    flash('Failed to apply APN configuration to dongle. Configuration saved to file only.')
+                    
+            except Exception as e:
+                flash(f'APN configuration update failed: {str(e)}')
+            return redirect(url_for('hestia.hestia_info_page'))
         elif request.form.get('action') == 'start_hestia_info':
             try:
                 if _hestia_info_instance is None:
@@ -135,6 +198,36 @@ def hestia_service_status():
             'running': False,
             'error': f'Error checking service status: {str(e)}'
         })
+
+@hestia.route('/update_apn_preset', methods=['POST'])
+def update_apn_preset():
+    """API endpoint to update APN preset only (without full APN config update)"""
+    try:
+        apn_preset = request.json.get('apn_preset', 'custom')
+        hestia_manager = HestiaInfoManager()
+        
+        # Read current config and update only the preset
+        import configparser
+        import os
+        config = configparser.ConfigParser()
+        if os.path.exists(hestia_manager.hestia_info_file):
+            config.read(hestia_manager.hestia_info_file)
+        
+        if 'apn-config' not in config:
+            config['apn-config'] = {}
+        
+        config['apn-config']['preset'] = apn_preset
+        hestia_manager._save_config(config)
+        
+        return jsonify({
+            'success': True,
+            'message': f'APN preset updated to: {apn_preset}'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 400
 
 @hestia.route('/get_serial_ports', methods=['GET'])
 def get_serial_ports():
